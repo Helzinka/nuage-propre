@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.local
+*.log
+.env*
+.omc/
+.claude/
+
+# Images de concept non publiables (sceau et canette trop proches de l'existant)
+docs/concept/A_maquette.png
+docs/concept/D_megacorp.png
+.playwright-mcp/

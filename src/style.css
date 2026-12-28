@@ -1,0 +1,58 @@
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #dfe3d3;
+  color: #46544d;
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  background: linear-gradient(#e9e9d8, #d9dfd1 55%, #c3d0c8);
+}
+#game:active { cursor: grabbing; }
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+
+#count-label { font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+#count { font-size: 46px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+#hint {
+  max-width: 300px;
+  padding: 10px 16px;
+  border-radius: 4px;
+  background: rgb(243 243 234 / 88%);
+  font-size: 16px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+#hint:empty { visibility: hidden; }
+
+#floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.float { position: absolute; font-size: 23px; font-weight: 700; color: #2f6b48; white-space: nowrap; text-shadow: 0 0 6px #f3f3ea, 0 0 3px #f3f3ea; }
+
+#debug { position: fixed; left: 8px; top: 8px; margin: 0; font: 11px/1.4 monospace; pointer-events: none; }
