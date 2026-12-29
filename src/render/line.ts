@@ -21,18 +21,20 @@ export class LineView {
     this.mesh.frustumCulled = false;
   }
 
-  update(from: THREE.Vector3, to: THREE.Vector3, slack: number): void {
+  update(from: THREE.Vector3, to: THREE.Vector3, slack: number, twang = 0, tension = 0): void {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy) || 1;
-    const nx = (-dy / length) * (this.width / 2);
-    const ny = (dx / length) * (this.width / 2);
+    const width = (this.width / 2) * (1 + tension * 0.8);
+    const nx = (-dy / length) * width;
+    const ny = (dx / length) * width;
     const sag = Math.min(1.6, slack * 0.3);
     for (let i = 0; i <= SEGMENTS; i++) {
       const t = i / SEGMENTS;
       const bow = Math.sin(Math.PI * t) * sag;
-      const x = from.x + dx * t + bow * 0.35;
-      const y = from.y + dy * t - bow;
+      const wave = Math.sin(Math.PI * 2 * t) * twang;
+      const x = from.x + dx * t + bow * 0.35 - (dy / length) * wave;
+      const y = from.y + dy * t - bow + (dx / length) * wave;
       const z = from.z + (to.z - from.z) * t;
       this.positions.set([x - nx, y - ny, z, x + nx, y + ny, z], i * 6);
     }

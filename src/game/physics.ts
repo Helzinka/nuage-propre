@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { JUNK_TYPES, type JunkId } from '../data/junk';
-import { TUNING } from '../data/tuning';
+import { impactOf, JUNK_TYPES, type JunkId } from '../data/junk';
+import { scaled, TUNING } from '../data/tuning';
 import type { Vec2 } from './types';
 
 export interface Pose {
@@ -121,6 +121,11 @@ export class Physics {
       true,
     );
     this.held = item;
+    const drop = scaled(TUNING.feel.catchDrop, impactOf(item.type));
+    for (const body of [this.hook, item.body]) {
+      const v = body.linvel();
+      body.setLinvel({ x: v.x * 0.5, y: Math.min(v.y, 0) * 0.3 - drop, z: 0 }, true);
+    }
   }
 
   /** Décroche la prise et la sort de la simulation : le rendu l'emmène dans la benne. */

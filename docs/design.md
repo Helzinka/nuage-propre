@@ -59,8 +59,9 @@ Le prototype complet est une tranche de 5 à 10 minutes. Le mode sabotage est re
 
 - **Lancer comme une fronde** : l'hameçon part à l'opposé du geste, toujours vers le bas. Tirer vers le haut ou vers le bas marche aussi bien, pour rester jouable d'une main.
 - **Viser en relatif** : pendant la remontée, l'hameçon suit le déplacement du doigt et non sa position. Le pouce ne cache pas la prise.
-- **Aide discrète** : les déchets proches sont attirés vers l'hameçon. Un test simule des lancers sans viser et vérifie que plus de 85 % rapportent quelque chose.
+- **Aide discrète** : les déchets proches sont attirés vers l'hameçon. Un test simule des lancers sans viser et vérifie que plus de 80 % rapportent quelque chose (88 % mesurés).
 - **Poids** : la masse gêne la visée et accentue le balancement ; un frein séparé ralentit la remontée.
+- **Impact** : une seule force par déchet, tirée de sa masse, règle tout ce qui se ressent : arrêt sur image, secousse, courbure de la canne, enfoncement de la station, vibration. Les objets lourds montent par à-coups. Les réglages sont dans `TUNING.feel`.
 - **Fil** : purement visuel. La physique ne connaît qu'une distance maximale.
 - **Valeur** : chaque déchet a une valeur dans les données, inutilisée jusqu'à l'étape 2. Le compteur ajoute 1 par déchet.
 

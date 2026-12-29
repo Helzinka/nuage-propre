@@ -2,14 +2,18 @@ import * as THREE from 'three';
 import { box, buildMesh, cylinder } from './parts';
 
 const FLOOR = -1.25;
+const ROD_SEGMENTS = 5;
 /** Épaule de l'agent : la canne pivote autour. Le bout de la canne tombe sur l'origine au repos. */
 const SHOULDER = new THREE.Vector3(-0.55, -0.35, -1.55);
 
 export interface Station {
   root: THREE.Group;
   rod: THREE.Group;
-  /** Bout de la canne, dans le repère de rod. */
-  rodTip: THREE.Vector3;
+  /** Tronçons à plier, de la main vers le bout. */
+  bends: THREE.Object3D[];
+  tip: THREE.Object3D;
+  reel: THREE.Object3D;
+  worker: THREE.Object3D;
   dumpster: THREE.Object3D;
   /** Ouverture de la benne, dans le monde. */
   dumpsterMouth: THREE.Vector3;
@@ -60,13 +64,33 @@ export function createStation(): Station {
   );
   const angles: [number, number, number] = [turn.x, turn.y, turn.z];
   const along = (t: number): [number, number, number] => [rodTip.x * t, rodTip.y * t, rodTip.z * t];
-  rod.add(
-    buildMesh([
-      { geometry: box(0.15, 0.55, 0.15), color: suit, at: along(0.16), rotate: angles },
-      { geometry: cylinder(0.035, 0.07, rodTip.length() * 0.85, 6), color: '#3c4a45', at: along(0.575), rotate: angles },
-      { geometry: cylinder(0.13, 0.13, 0.14, 8), color: '#c65a4e', at: along(0.32), rotate: [0, 0, Math.PI / 2] },
-    ]),
-  );
+  rod.add(buildMesh([{ geometry: box(0.15, 0.55, 0.15), color: suit, at: along(0.16), rotate: angles }]));
+
+  const reel = buildMesh([
+    { geometry: cylinder(0.15, 0.15, 0.16, 8), color: '#c65a4e', rotate: [0, 0, Math.PI / 2] },
+    { geometry: box(0.06, 0.3, 0.06), color: '#28343a', at: [0.12, 0.1, 0] },
+  ]);
+  reel.position.set(...along(0.32));
+  rod.add(reel);
+
+  // Tronçons emboîtés : chacun plie un peu, la canne se courbe.
+  const bends: THREE.Object3D[] = [];
+  const start = 0.2;
+  const share = (1 - start) / ROD_SEGMENTS;
+  let parent: THREE.Object3D = rod;
+  for (let i = 0; i < ROD_SEGMENTS; i++) {
+    const thick = 0.075 - i * 0.01;
+    const segment = buildMesh([
+      { geometry: cylinder(thick - 0.01, thick, rodTip.length() * share * 1.08, 6), color: '#3c4a45', at: along(share / 2), rotate: angles },
+    ]);
+    segment.position.set(...along(i === 0 ? start : share));
+    parent.add(segment);
+    bends.push(segment);
+    parent = segment;
+  }
+  const tip = new THREE.Object3D();
+  tip.position.set(...along(share));
+  parent.add(tip);
 
   const green = '#4c8a63';
   const dumpster = buildMesh([
@@ -81,7 +105,7 @@ export function createStation(): Station {
   dumpster.rotation.y = -Math.PI / 4;
 
   root.add(platform, cloud, worker, rod, dumpster);
-  return { root, rod, rodTip, dumpster, dumpsterMouth: new THREE.Vector3(1.0, FLOOR + 0.6, -3.2) };
+  return { root, rod, bends, tip, reel, worker, dumpster, dumpsterMouth: new THREE.Vector3(1.0, FLOOR + 0.6, -3.2) };
 }
 
 export function createHook(): THREE.Object3D {

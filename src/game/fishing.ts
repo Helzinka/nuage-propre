@@ -1,5 +1,5 @@
-import { JUNK_TYPES, type JunkId } from '../data/junk';
-import { TUNING } from '../data/tuning';
+import { impactOf, JUNK_TYPES, type JunkId } from '../data/junk';
+import { scaled, TUNING } from '../data/tuning';
 import type { PointerInput, Vec2 } from './types';
 
 /** ready : au repos ; aiming : on tire ; out : fil dehors ; depositing : la prise vole vers la benne. */
@@ -67,6 +67,8 @@ export class Fishing {
   /** Position horizontale visée pendant la remontée. */
   steerX: number | null = null;
   depositProgress = 0;
+  /** Avancement dans le coup de moulinet, de 0 à 1. */
+  stroke = 0;
 
   private dived = false;
   private usedPress = 0;
@@ -98,7 +100,8 @@ export class Fishing {
   catch(junk: JunkId, hook: Vec2): boolean {
     if (this.phase !== 'out' || this.caught) return false;
     this.caught = junk;
-    this.line = Math.min(this.line, Math.hypot(hook.x, hook.y) + 0.3);
+    this.line = Math.hypot(hook.x, hook.y) + scaled(TUNING.feel.catchSlack, impactOf(junk));
+    this.stroke = 0;
     return true;
   }
 
@@ -132,7 +135,11 @@ export class Fishing {
       this.steerFrom = hook.x;
       this.line = Math.min(this.line, Math.max(distance, TUNING.reel.topLine));
     }
-    const wound = this.line - reelSpeed(this.caught) * dt;
+    // Un objet lourd monte par à-coups ; la vitesse moyenne ne change pas.
+    this.stroke = (this.stroke + dt * TUNING.feel.heaveRate) % 1;
+    const heave = this.caught ? TUNING.feel.heave * impactOf(this.caught) : 0;
+    const effort = 1 + heave * Math.sin(this.stroke * Math.PI * 2);
+    const wound = this.line - reelSpeed(this.caught) * effort * dt;
     this.line = Math.max(TUNING.reel.topLine, wound, Math.min(this.line, distance - TUNING.reel.maxLead));
     const reach = this.line * TUNING.steer.reach;
     this.steerX = clamp(this.steerFrom + input.slide, -reach, reach);

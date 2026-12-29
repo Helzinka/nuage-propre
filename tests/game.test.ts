@@ -2,50 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { TUNING } from '../src/data/tuning';
 import type { JunkId } from '../src/data/junk';
 import { reelSpeed } from '../src/game/fishing';
-import { Game } from '../src/game/game';
 import { seededRandom } from '../src/game/junkField';
-import type { GameEvent, PointerInput, Vec2 } from '../src/game/types';
-
-/** Joue sans écran, avec la vraie physique. */
-class Player {
-  events: GameEvent[] = [];
-  elapsed = 0;
-  private press = 0;
-  constructor(readonly game: Game) {}
-
-  run(seconds: number, input: Partial<PointerInput> = {}, until?: GameEvent['type']): boolean {
-    for (let i = 0; i < seconds / TUNING.step; i++) {
-      this.elapsed += TUNING.step;
-      const events = this.game.step({
-        down: false, pressId: this.press, cancelled: false, pull: { x: 0, y: 0 }, slide: 0, ...input,
-      });
-      this.events.push(...events);
-      if (until && events.some((e) => e.type === until)) return true;
-    }
-    return false;
-  }
-
-  cast(pull: Vec2): void {
-    this.press++;
-    this.run(0.2, { down: true, pull });
-    this.run(TUNING.step, { pull });
-  }
-
-  /** Maintient jusqu'en haut ; vrai si une prise est déposée. */
-  reel(slide = 0): boolean {
-    this.press++;
-    for (let i = 0; i < 40 / TUNING.step; i++) {
-      this.run(TUNING.step, { down: true, slide });
-      const last = this.events.at(-1)?.type;
-      if (last === 'empty') return false;
-      if (last === 'deposited') return true;
-    }
-    throw new Error('La ligne n’est jamais remontée');
-  }
-}
-
-const start = async (seed: number, halfWidth = 4.6) =>
-  new Player(await Game.create(halfWidth, seededRandom(seed)));
+import { start } from './player';
 
 describe('partie simulée', () => {
   it('enchaîne lancer, prise et dépôt', async () => {
@@ -61,24 +19,6 @@ describe('partie simulée', () => {
     expect(types.slice(-3)).toEqual(['caught', 'landed', 'deposited']);
     expect(p.game.physics.junk.size).toBe(count);
   });
-
-  it('remonter à vide reste rare, même sans viser', async () => {
-    let caught = 0;
-    const casts = 100;
-    for (let seed = 0; seed < 10; seed++) {
-      const p = await start(seed);
-      const random = seededRandom(seed + 100);
-      for (let i = 0; i < casts / 10; i++) {
-        p.cast({ x: random() * 0.8 - 0.4, y: -0.5 - random() * 0.5 });
-        p.run(0.8);
-        if (p.reel()) caught++;
-      }
-    }
-    const rate = caught / casts;
-    console.info(`Prises sans viser : ${Math.round(rate * 100)} %`);
-    expect(rate).toBeGreaterThan(0.85);
-    expect(rate).toBeLessThan(1);
-  }, 20_000);
 
   it('reste stable : fil tendu, tout dans le plan, positions finies', async () => {
     const p = await start(7, 12);

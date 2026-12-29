@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JUNK_IDS } from '../src/data/junk';
+import { JUNK_IDS, type JunkId } from '../src/data/junk';
 import { TEXTS } from '../src/data/texts';
 import { TUNING } from '../src/data/tuning';
 import { castFromPull, Fishing, previewCast, reelSpeed } from '../src/game/fishing';
@@ -95,6 +95,24 @@ describe('règles du geste', () => {
     expect(reelSpeed('fridge')).toBeLessThan(reelSpeed('tyre'));
     expect(reelSpeed('tyre')).toBeLessThan(reelSpeed('bag'));
     expect(reelSpeed('bag')).toBeLessThan(reelSpeed(null));
+  });
+
+  it('un objet lourd laisse plus de mou et monte par à-coups', () => {
+    const speeds = (junk: JunkId) => {
+      const f = castOut();
+      f.catch(junk, deep);
+      const slack = f.line - Math.hypot(deep.x, deep.y);
+      const steps = Array.from({ length: 30 }, () => {
+        const before = f.line;
+        f.update(1 / 60, input({ down: true, pressId: 2 }), { x: 0, y: -before });
+        return before - f.line;
+      }).slice(1);
+      return { slack, spread: Math.max(...steps) / Math.min(...steps) };
+    };
+    const bag = speeds('bag');
+    const fridge = speeds('fridge');
+    expect(fridge.slack).toBeGreaterThan(bag.slack * 2);
+    expect(fridge.spread).toBeGreaterThan(bag.spread * 2);
   });
 
   it('dépose la prise, puis exige un nouvel appui pour relancer', () => {

@@ -48,11 +48,29 @@ export const TUNING = {
     top: -3.4,
     bottom: -13.6,
     /** Déchets par unité de largeur. */
-    density: 1.6,
+    density: 1.9,
     maxCount: 48,
     driftSpeed: { min: 0.2, max: 0.7 },
   },
 
   /** Durée du vol entre le bout du fil et la benne. */
-  depositTime: 0.55,
+  depositTime: 0.5,
+
+  /** Sensations. Chaque couple va du plus léger au plus lourd des déchets. */
+  feel: {
+    /** Le jeu se fige un instant au choc, en secondes. */
+    catchFreeze: [0.04, 0.12],
+    depositFreeze: [0.03, 0.1],
+    /** Mou laissé au fil à la prise : l'objet tombe, puis le fil claque. */
+    catchSlack: [0.25, 1.1],
+    /** Vitesse de chute donnée par la prise. */
+    catchDrop: [1.5, 5],
+    /** Coups de moulinet : amplitude maximale et nombre par seconde. */
+    heave: 0.75,
+    heaveRate: 1.8,
+    /** Secousse de l'écran, en unités du monde. */
+    shake: [0.08, 0.42],
+  },
 } as const;
+
+export const scaled = ([light, heavy]: readonly [number, number], impact: number) => light + (heavy - light) * impact;

@@ -1,3 +1,4 @@
+import { impactOf } from '../data/junk';
 import { TEXTS } from '../data/texts';
 import type { Game } from '../game/game';
 import type { GameEvent } from '../game/types';
@@ -16,12 +17,14 @@ export class Hud {
   }
 
   handle(event: GameEvent): void {
+    // La vibration n'existe pas sur iPhone.
+    if (event.type === 'caught') navigator.vibrate?.(15 + 55 * impactOf(event.junk));
     if (event.type === 'deposited') {
+      const impact = impactOf(event.junk);
       this.count.textContent = String(event.total);
-      this.count.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+      this.count.animate([{ transform: `scale(${1.5 + 0.7 * impact})` }, { transform: 'scale(1)' }], { duration: 260 + 160 * impact, easing: 'ease-out' });
       this.float(`+1 ${TEXTS.junk[event.junk]}`);
-      // Absent sur iPhone.
-      navigator.vibrate?.(25);
+      navigator.vibrate?.([20 + 50 * impact, 30, 15]);
     }
     if (event.type === 'empty') this.float(TEXTS.empty);
   }
