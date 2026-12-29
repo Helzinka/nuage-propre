@@ -3,6 +3,7 @@ import { TEXTS } from './data/texts';
 import { impactOf } from './data/junk';
 import { scaled, TUNING } from './data/tuning';
 import { Game } from './game/game';
+import type { GameEvent } from './game/types';
 import { trackPointer } from './input/pointer';
 import { View } from './render/view';
 import { createDebugPanel } from './ui/debug';
@@ -11,19 +12,30 @@ import { Hud } from './ui/hud';
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
   const view = new View(canvas);
-  const hud = new Hud(() => view.dumpsterOnScreen());
-  const game = await Game.create(View.halfWidth(innerWidth, innerHeight));
-  const input = trackPointer(canvas, () => View.unitsPerPixel(innerHeight));
+  view.resize(innerWidth, innerHeight);
+  const game = await Game.create(view.halfWidth);
+  const input = trackPointer(canvas, () => view.unitsPerPixel);
+  const hud = new Hud(
+    () => view.dumpsterOnScreen(),
+    (id) => {
+      game.buy(id).forEach(show);
+      // Un nouveau module élargit la vue : le ciel doit suivre.
+      game.resize(view.halfWidth);
+    },
+  );
+  const show = (event: GameEvent) => {
+    view.handle(event);
+    hud.handle(event);
+  };
   const debug = new URLSearchParams(location.search).has('debug')
     ? createDebugPanel(view.renderer, () => game.physics.junk.size)
     : null;
 
   const resize = () => {
     view.resize(innerWidth, innerHeight);
-    game.resize(View.halfWidth(innerWidth, innerHeight));
+    game.resize(view.halfWidth);
   };
   addEventListener('resize', resize);
-  resize();
 
   let last = performance.now();
   let pending = 0;
@@ -39,13 +51,12 @@ async function start(): Promise<void> {
     while (pending >= TUNING.step && freeze === 0) {
       pending -= TUNING.step;
       for (const event of game.step(input)) {
-        view.handle(event);
-        hud.handle(event);
+        show(event);
         if (event.type === 'caught') freeze = scaled(TUNING.feel.catchFreeze, impactOf(event.junk));
-        if (event.type === 'deposited') freeze = scaled(TUNING.feel.depositFreeze, impactOf(event.junk));
+        if (event.type === 'deposited' && event.by === 'player') freeze = scaled(TUNING.feel.depositFreeze, impactOf(event.junk));
       }
     }
-    hud.update(game);
+    hud.update(game, dt);
     view.render(game, Math.min(1, pending / TUNING.step), dt);
     debug?.(dt);
   });

@@ -17,6 +17,7 @@ const readPose = (body: RAPIER.RigidBody): Pose => {
 export class JunkBody {
   previous: Pose;
   current: Pose;
+  taken = false;
   constructor(
     readonly id: number,
     readonly type: JunkId,
@@ -27,6 +28,13 @@ export class JunkBody {
     readonly phase: number,
   ) {
     this.previous = this.current = readPose(body);
+  }
+
+  /** Porté par une équipe : hors de la simulation, suit son hameçon. */
+  carryTo(x: number, y: number): void {
+    if (this.body.isEnabled()) this.body.setEnabled(false);
+    this.previous = this.current;
+    this.current = { ...this.current, x, y };
   }
 }
 
@@ -71,7 +79,7 @@ export class Physics {
     this.hookPrevious = this.hookCurrent = readPose(this.hook);
   }
 
-  addJunk(type: JunkId, at: Vec2, drift: number, random: () => number): JunkBody {
+  addJunk(type: JunkId, at: Vec2, drift: number, random: () => number, homeY = at.y): JunkBody {
     const { halfSize: [hx, hy, hz], mass } = JUNK_TYPES[type];
     const angle = (random() - 0.5) * 1.6;
     const body = this.world.createRigidBody(
@@ -87,13 +95,15 @@ export class Physics {
       RAPIER.ColliderDesc.cuboid(hx, hy, hz).setMass(mass).setRestitution(0.3).setFriction(0.3),
       body,
     );
-    const item = new JunkBody(this.nextId++, type, body, collider, drift, at.y, random() * Math.PI * 2);
+    const item = new JunkBody(this.nextId++, type, body, collider, drift, homeY, random() * Math.PI * 2);
     this.junk.set(item.id, item);
     return item;
   }
 
   removeJunk(item: JunkBody): void {
     if (item === this.held) this.release();
+    // Une équipe peut encore le viser : elle doit changer de cible.
+    item.taken = true;
     this.world.removeRigidBody(item.body);
     this.junk.delete(item.id);
   }
@@ -121,6 +131,7 @@ export class Physics {
       true,
     );
     this.held = item;
+    item.taken = true;
     const drop = scaled(TUNING.feel.catchDrop, impactOf(item.type));
     for (const body of [this.hook, item.body]) {
       const v = body.linvel();
@@ -143,13 +154,14 @@ export class Physics {
     this.setLine(line);
     this.steer(steerX);
     for (const item of this.junk.values()) {
-      if (item !== this.held) this.float(item, canCatch, halfWidth);
+      if (item !== this.held && item.body.isEnabled()) this.float(item, canCatch, halfWidth);
     }
     this.world.step();
 
     this.hookPrevious = this.hookCurrent;
     this.hookCurrent = readPose(this.hook);
     for (const item of this.junk.values()) {
+      if (!item.body.isEnabled()) continue;
       item.previous = item.current;
       item.current = readPose(item.body);
       // Passage d'un bord à l'autre : ne pas interpoler la téléportation.
@@ -223,7 +235,9 @@ export class Physics {
       return;
     }
     let tx = item.drift;
-    let ty = (item.homeY - p.y) * 0.5 + Math.sin(this.time * 0.8 + item.phase) * 0.18;
+    const { riseSpeed } = TUNING.field;
+    const rise = Math.min(riseSpeed, Math.max(-riseSpeed, (item.homeY - p.y) * 0.5));
+    let ty = rise + Math.sin(this.time * 0.8 + item.phase) * 0.18;
     let blend = 1.5 * TUNING.step;
     if (assist) {
       const h = this.hook.translation();

@@ -10,7 +10,7 @@ Une entreprise froide, venue d'une autre planète, te paie pour nettoyer le ciel
 
 ## État
 
-**Étape 1 terminée : le geste de pêche, avec des formes provisoires.** Il n'y a encore ni économie, ni améliorations, ni son, ni sauvegarde.
+**Étape 2 : l'économie, en test.** Le geste de pêche, les crédits, trois améliorations (moulinet, collègue, grue) et l'effet rebond fonctionnent, avec des formes provisoires. Il n'y a encore ni son, ni sauvegarde, ni fin.
 
 ## Jouer
 
@@ -26,6 +26,7 @@ Pour jouer sur un téléphone connecté au même Wi-Fi, lance `npm run dev:lan` 
 - **Lancer** : glisse en arrière, puis relâche. Plus tu tires, plus l'hameçon descend.
 - **Remonter** : maintiens appuyé.
 - **Viser** : glisse à gauche ou à droite pendant la remontée.
+- **Améliorer** : touche une carte verte en bas de l'écran.
 
 Ajoute `?debug` à l'adresse pour voir les images par seconde et les appels de dessin.
 
@@ -39,17 +40,17 @@ Ajoute `?debug` à l'adresse pour voir les images par seconde et les appels de d
 
 | Dossier | Contenu |
 | --- | --- |
-| `src/data` | déchets, réglages et textes |
-| `src/game` | règles et physique (Rapier), sans aucune 3D |
+| `src/data` | déchets, améliorations, réglages et textes |
+| `src/game` | règles, économie et physique (Rapier), sans aucune 3D |
 | `src/render` | affichage (Three.js) et formes provisoires |
-| `src/input`, `src/ui` | doigt et souris, compteur et consignes |
+| `src/input`, `src/ui` | doigt et souris, jauges, achats et consignes |
 
 **Ajouter un déchet** : une entrée dans `src/data/junk.ts`, son nom dans `src/data/texts.ts`, sa forme dans `src/render/junkModels.ts`. TypeScript signale ce qui manque.
 
 ## Feuille de route
 
 1. ~~Le geste, avec des formes provisoires~~ (validé sur téléphone)
-2. **Économie, trois améliorations (moulinet, collègue, grue) et effet rebond** (prochaine étape)
+2. **Économie, trois améliorations (moulinet, collègue, grue) et effet rebond** (en test)
 3. Bouton « Arrêter », fin et sauvegarde locale
 4. Modèles 3D définitifs et son
 5. Optimisation mobile, installation sur l'écran d'accueil, publication

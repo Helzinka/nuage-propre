@@ -1,5 +1,6 @@
 import { impactOf, JUNK_TYPES, type JunkId } from '../data/junk';
 import { scaled, TUNING } from '../data/tuning';
+import { ECONOMY } from '../data/upgrades';
 import type { PointerInput, Vec2 } from './types';
 
 /** ready : au repos ; aiming : on tire ; out : fil dehors ; depositing : la prise vole vers la benne. */
@@ -46,8 +47,8 @@ export function previewCast(cast: Cast, count: number): Vec2[] {
   return Array.from({ length: count }, (_, i) => path[Math.floor(((i + 1) / count) * (path.length - 1))]!);
 }
 
-export const reelSpeed = (junk: JunkId | null) =>
-  TUNING.reel.speed / (1 + (junk ? JUNK_TYPES[junk].drag : 0));
+export const reelSpeed = (junk: JunkId | null, motor = 0) =>
+  (TUNING.reel.speed * (1 + ECONOMY.reelBonus * motor)) / (1 + (junk ? JUNK_TYPES[junk].drag : 0));
 
 export interface FishingSignals {
   cast?: Cast;
@@ -60,6 +61,8 @@ export interface FishingSignals {
 /** Règles du geste, sans physique ni rendu. */
 export class Fishing {
   phase: Phase = 'ready';
+  /** Niveau du moulinet motorisé ; à partir de 1, il remonte sans qu'on maintienne. */
+  motor = 0;
   line: number = TUNING.reel.topLine;
   caught: JunkId | null = null;
   pull: Vec2 = { x: 0, y: 0 };
@@ -71,6 +74,7 @@ export class Fishing {
   stroke = 0;
 
   private dived = false;
+  private motorOn = false;
   private usedPress = 0;
   private steerPress = 0;
   private steerFrom = 0;
@@ -117,6 +121,7 @@ export class Fishing {
     if (!cast) return {};
     this.phase = 'out';
     this.dived = false;
+    this.motorOn = false;
     this.line = cast.line;
     return { cast };
   }
@@ -124,13 +129,15 @@ export class Fishing {
   private reel(dt: number, input: PointerInput, hook: Vec2): FishingSignals {
     const distance = Math.hypot(hook.x, hook.y);
     this.dived ||= this.caught !== null || distance > TUNING.reel.minDive;
-    this.reeling = input.down && this.dived;
+    // Le moteur attend une prise ou le bout du fil.
+    this.motorOn ||= this.motor > 0 && (this.caught !== null || distance > this.line - 0.4);
+    this.reeling = this.dived && (input.down || this.motorOn);
     if (input.down) this.usedPress = input.pressId;
     if (!this.reeling) {
       this.steerX = null;
       return {};
     }
-    if (input.pressId !== this.steerPress) {
+    if (input.down && input.pressId !== this.steerPress) {
       this.steerPress = input.pressId;
       this.steerFrom = hook.x;
       this.line = Math.min(this.line, Math.max(distance, TUNING.reel.topLine));
@@ -139,10 +146,10 @@ export class Fishing {
     this.stroke = (this.stroke + dt * TUNING.feel.heaveRate) % 1;
     const heave = this.caught ? TUNING.feel.heave * impactOf(this.caught) : 0;
     const effort = 1 + heave * Math.sin(this.stroke * Math.PI * 2);
-    const wound = this.line - reelSpeed(this.caught) * effort * dt;
+    const wound = this.line - reelSpeed(this.caught, this.motor) * effort * dt;
     this.line = Math.max(TUNING.reel.topLine, wound, Math.min(this.line, distance - TUNING.reel.maxLead));
     const reach = this.line * TUNING.steer.reach;
-    this.steerX = clamp(this.steerFrom + input.slide, -reach, reach);
+    this.steerX = input.down ? clamp(this.steerFrom + input.slide, -reach, reach) : null;
 
     if (this.line > TUNING.reel.topLine || distance > TUNING.reel.topLine + 0.4) return {};
     this.reeling = false;

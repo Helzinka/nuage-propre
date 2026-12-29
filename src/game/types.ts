@@ -1,4 +1,5 @@
 import type { JunkId } from '../data/junk';
+import type { CrewId, UpgradeId } from '../data/upgrades';
 
 export interface Vec2 {
   x: number;
@@ -22,5 +23,6 @@ export type GameEvent =
   | { type: 'cast'; power: number }
   | { type: 'caught'; junk: JunkId; at: Vec2 }
   | { type: 'landed'; junk: JunkId }
-  | { type: 'deposited'; junk: JunkId; total: number }
+  | { type: 'deposited'; junk: JunkId; total: number; gain: number; by: 'player' | CrewId }
+  | { type: 'bought'; upgrade: UpgradeId; level: number }
   | { type: 'empty' };

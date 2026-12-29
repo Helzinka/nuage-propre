@@ -14,6 +14,11 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Le ciel : un dégradé pâle, et un voile qui monte avec la pollution. */
+body::before, #murk { content: ''; position: fixed; inset: 0; }
+body::before { background: linear-gradient(#e9e9d8, #d9dfd1 55%, #c3d0c8); }
+#murk { background: linear-gradient(#a9a78c, #8f9280 55%, #6f7a70); opacity: 0; }
+
 #game {
   position: fixed;
   inset: 0;
@@ -22,7 +27,6 @@ html, body {
   display: block;
   touch-action: none;
   cursor: grab;
-  background: linear-gradient(#e9e9d8, #d9dfd1 55%, #c3d0c8);
 }
 #game:active { cursor: grabbing; }
 
@@ -30,19 +34,55 @@ html, body {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  padding: max(18px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: space-between;
   text-align: center;
 }
 
-#count-label { font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
-#count { font-size: 46px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+header { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; width: 100%; max-width: 620px; margin: 0 auto; }
+#count-label, .gauge { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+#count { min-width: 90px; font-size: 42px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+#removed { font-size: 13px; }
+.gauge b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.track { height: 9px; margin: 5px 0 3px; border-radius: 5px; background: rgb(70 84 77 / 20%); overflow: hidden; }
+.track i { display: block; height: 100%; transform-origin: left; background: #4c8a63; }
+#clean-bar { background: #6fa9d8; }
+
+footer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#shop { display: flex; justify-content: center; gap: 8px; width: 100%; max-width: 560px; }
+.card {
+  flex: 1 1 0;
+  max-width: 190px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: #3f7a57;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.15;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.card[hidden] { display: none; }
+.card strong { font-size: 16px; }
+.card b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.card:active { transform: scale(0.96); }
+.card:focus-visible { outline: 3px solid #28343a; outline-offset: 2px; }
+.card:disabled { background: rgb(238 238 228 / 92%); color: #5b6861; pointer-events: none; }
 
 #hint {
-  max-width: 300px;
+  max-width: 320px;
   padding: 10px 16px;
   border-radius: 4px;
   background: rgb(243 243 234 / 88%);
@@ -53,6 +93,7 @@ html, body {
 #hint:empty { visibility: hidden; }
 
 #floats { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.float.small { font-size: 16px; }
 .float { position: absolute; font-size: 23px; font-weight: 700; color: #2f6b48; white-space: nowrap; text-shadow: 0 0 6px #f3f3ea, 0 0 3px #f3f3ea; }
 
-#debug { position: fixed; left: 8px; top: 8px; margin: 0; font: 11px/1.4 monospace; pointer-events: none; }
+#debug { position: fixed; left: 8px; top: 110px; margin: 0; font: 11px/1.4 monospace; pointer-events: none; }

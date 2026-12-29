@@ -82,6 +82,23 @@ describe('partie simulée', () => {
     expect(inside(4)).toBe(game.physics.junk.size);
   });
 
+  it('rétrécir l’écran pendant qu’une équipe pêche ne casse rien', async () => {
+    for (let seed = 0; seed < 8; seed++) {
+      const p = await start(seed, 9);
+      const { game } = p;
+      game.economy.collect('bag');
+      for (const id of ['reel', 'colleague', 'colleague', 'crane'] as const) {
+        game.economy.credits = 1e6;
+        expect(game.buy(id)).toHaveLength(1);
+      }
+      p.run(1.5 + seed * 0.3);
+      expect(game.crew.some((c) => c.phase === 'down')).toBe(true);
+      game.resize(4);
+      p.run(8);
+      expect(game.total).toBeGreaterThan(0);
+    }
+  }, 20_000);
+
   it('suit la largeur visible', async () => {
     const { game } = await start(3, 4);
     const narrow = game.physics.junk.size;

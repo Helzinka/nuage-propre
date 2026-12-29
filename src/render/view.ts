@@ -6,6 +6,7 @@ import type { Game } from '../game/game';
 import type { JunkBody, Pose } from '../game/physics';
 import type { GameEvent } from '../game/types';
 import { createCity } from './city';
+import { createCrewModule, CrewView } from './crewView';
 import { createJunkModel } from './junkModels';
 import { LineView } from './line';
 import { Spring } from './spring';
@@ -14,7 +15,13 @@ import { createHook, createStation } from './station';
 /** Angle de plongée. Avec la station tournée de 45°, on obtient la vue isométrique. */
 const PITCH = Math.PI / 6;
 /** Portion de ciel visible en hauteur ; la largeur suit l'écran. */
-const VIEW = { top: 4.4, bottom: -13.4 };
+interface Frame {
+  top: number;
+  bottom: number;
+}
+const ALONE: Frame = { top: 5, bottom: -13.4 };
+/** Cadre élargi dès qu'un module voisin existe. */
+const CREWED: Frame = { top: 9.6, bottom: -14.6 };
 const MAX_PIXEL_RATIO = 1.75;
 const PREVIEW_DOTS = 12;
 const BITS = 28;
@@ -48,7 +55,12 @@ export class View {
   private readonly sink = new Spring(130, 9);
   private readonly squash = new Spring(420, 14);
   private readonly shake = new Spring(900, 22);
-  private frame = { half: 1, top: VIEW.top, bottom: VIEW.bottom };
+  private readonly city = createCity(PITCH, ALONE.bottom);
+  private readonly crew: CrewView[] = [];
+  private frame: Frame = { ...ALONE };
+  private goal: Frame = ALONE;
+  private aspect = 1;
+  private height = 1;
   private nextBit = 0;
   private twang = 0;
   private time = 0;
@@ -79,21 +91,22 @@ export class View {
     this.ring.visible = false;
     this.preview.frustumCulled = this.bitsMesh.frustumCulled = false;
     this.preview.visible = this.bitsMesh.visible = false;
-    this.scene.add(createCity(PITCH, VIEW.bottom), this.station.root, this.hook, this.line.mesh, this.preview, this.bitsMesh, this.ring);
+    this.scene.add(this.city, this.station.root, this.hook, this.line.mesh, this.preview, this.bitsMesh, this.ring);
   }
 
-  /** Demi-largeur du ciel visible, en unités du monde. */
-  static halfWidth(width: number, height: number): number {
-    return ((VIEW.top - VIEW.bottom) * (width / height)) / 2;
+  /** Demi-largeur du ciel visible, une fois le recul de la caméra terminé. */
+  get halfWidth(): number {
+    return ((this.goal.top - this.goal.bottom) * this.aspect) / 2;
   }
 
   /** Unités du monde pour un pixel CSS. */
-  static unitsPerPixel(height: number): number {
-    return (VIEW.top - VIEW.bottom) / height;
+  get unitsPerPixel(): number {
+    return (this.frame.top - this.frame.bottom) / this.height;
   }
 
   resize(width: number, height: number): void {
-    this.frame.half = View.halfWidth(width, height);
+    this.aspect = width / height;
+    this.height = height;
     this.frameCamera(0);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setSize(width, height, false);
@@ -128,6 +141,17 @@ export class View {
       this.rodBend.kick(-8);
       this.twang = 0.1;
     }
+    if (event.type === 'bought') {
+      this.sink.kick(-5);
+      this.jolt(0.5);
+      if (event.upgrade !== 'reel') this.goal = CREWED;
+    }
+    if (event.type === 'deposited' && event.by !== 'player') {
+      // Discret : ce n'est pas ton geste.
+      this.squash.kick(3);
+      this.burst(this.station.dumpsterMouth, JUNK_TYPES[event.junk].color, 4, 3);
+      return;
+    }
     if (event.type === 'deposited') {
       const impact = impactOf(event.junk);
       this.squash.kick(6 + 9 * impact);
@@ -160,7 +184,8 @@ export class View {
   }
 
   private frameCamera(offset: number): void {
-    const { half, top, bottom } = this.frame;
+    const { top, bottom } = this.frame;
+    const half = ((top - bottom) * this.aspect) / 2;
     const side = offset * 0.35;
     Object.assign(this.camera, { left: -half + side, right: half + side, top: top - offset, bottom: bottom - offset });
     this.camera.updateProjectionMatrix();
@@ -170,9 +195,14 @@ export class View {
   render(game: Game, alpha: number, dt: number): void {
     const { fishing, physics } = game;
     this.time += dt;
+    const zoom = 1 - Math.exp(-dt * 2.5);
+    this.frame.top += (this.goal.top - this.frame.top) * zoom;
+    this.frame.bottom += (this.goal.bottom - this.frame.bottom) * zoom;
+    this.city.position.y = (this.frame.bottom - ALONE.bottom) / Math.cos(PITCH);
     // La secousse continue pendant l'arrêt sur image : c'est elle qui le rend violent.
     this.frameCamera(this.shake.update(0, dt));
     this.animateStation(game, dt);
+    this.animateCrew(game, alpha, dt);
 
     this.place(this.hook, physics.hookPrevious, physics.hookCurrent, alpha);
     this.pop = Math.max(0, this.pop - dt * 4);
@@ -182,7 +212,11 @@ export class View {
     for (const item of physics.junk.values()) {
       seen.add(item.id);
       const model = this.modelFor(item.id, item.type);
-      if (item === game.held && fishing.phase === 'depositing') this.flyToDumpster(model, item, fishing.depositProgress, dt);
+      const carrier = this.crew.find((c) => c.member.load === item);
+      if (carrier) this.placeCarried(model, item, carrier, alpha, dt);
+      else if (item === game.held && fishing.phase === 'depositing') {
+        this.flyToDumpster(model, this.landing.set(item.current.x, item.current.y, 0), fishing.depositProgress, dt);
+      }
       else {
         this.place(model, item.previous, item.current, alpha);
         model.scale.setScalar(item === game.held ? 1 + this.pop * 0.5 : 1);
@@ -220,13 +254,35 @@ export class View {
     object.quaternion.slerpQuaternions(this.from, this.to, t);
   }
 
-  private flyToDumpster(model: THREE.Object3D, item: JunkBody, t: number, dt: number): void {
-    this.landing.set(item.current.x, item.current.y, 0);
+  private placeCarried(model: THREE.Object3D, item: JunkBody, carrier: CrewView, alpha: number, dt: number): void {
+    const { member } = carrier;
+    if (member.phase === 'drop') {
+      carrier.project(member.rest.x, member.rest.y - 0.45, this.landing);
+      this.flyToDumpster(model, this.landing, member.dropProgress, dt);
+      return;
+    }
+    this.place(model, item.previous, item.current, alpha);
+    model.position.copy(carrier.hook.position);
+    model.position.y -= 0.45;
+    model.scale.setScalar(1);
+  }
+
+  private flyToDumpster(model: THREE.Object3D, from: THREE.Vector3, t: number, dt: number): void {
     // Monte vite, plane, puis s'écrase dans la benne.
-    model.position.lerpVectors(this.landing, this.station.dumpsterMouth, t);
+    model.position.lerpVectors(from, this.station.dumpsterMouth, t);
     model.position.y += 2.9 * (1 - (2 * t - 1) ** 2);
     model.rotation.z += dt * 7;
     model.scale.setScalar(1 - 0.35 * t ** 4);
+  }
+
+  private animateCrew(game: Game, alpha: number, dt: number): void {
+    for (const member of game.crew.slice(this.crew.length)) {
+      if (!this.crew.some((c) => c.member.kind === member.kind)) this.scene.add(createCrewModule(member.kind));
+      const crew = new CrewView(member);
+      this.crew.push(crew);
+      this.scene.add(crew.root);
+    }
+    for (const crew of this.crew) crew.update(alpha, dt);
   }
 
   private animateStation(game: Game, dt: number): void {

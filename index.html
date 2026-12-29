@@ -8,13 +8,30 @@
     <title>Nuage Propre</title>
   </head>
   <body>
+    <div id="murk"></div>
     <canvas id="game"></canvas>
     <div id="hud">
-      <div>
-        <div id="count-label"></div>
-        <div id="count" aria-live="polite">0</div>
-      </div>
-      <div id="hint"></div>
+      <header>
+        <div class="gauge">
+          <div id="yield-label"></div>
+          <div class="track"><i id="yield-bar"></i></div>
+          <b id="yield-value"></b>
+        </div>
+        <div>
+          <div id="count-label"></div>
+          <div id="count">0</div>
+          <div id="removed"></div>
+        </div>
+        <div class="gauge">
+          <div id="clean-label"></div>
+          <div class="track"><i id="clean-bar"></i></div>
+          <b id="clean-value"></b>
+        </div>
+      </header>
+      <footer>
+        <div id="hint" role="status"></div>
+        <div id="shop"></div>
+      </footer>
     </div>
     <div id="floats"></div>
     <script type="module" src="/src/main.ts"></script>

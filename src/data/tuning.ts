@@ -47,9 +47,12 @@ export const TUNING = {
   field: {
     top: -3.4,
     bottom: -13.6,
-    /** Déchets par unité de largeur. */
-    density: 1.9,
-    maxCount: 48,
+    /** Déchets par unité de largeur, d'un ciel propre à un ciel saturé. */
+    density: [1.7, 2.8],
+    maxCount: 60,
+    /** Les nouveaux déchets montent de la ville : hauteur de départ et vitesse. */
+    spawnY: -16.5,
+    riseSpeed: 2.2,
     driftSpeed: { min: 0.2, max: 0.7 },
   },
 

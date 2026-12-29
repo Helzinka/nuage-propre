@@ -1,16 +1,23 @@
 import { TUNING } from '../data/tuning';
+import { CREW, type CrewId, type UpgradeId } from '../data/upgrades';
+import { CrewMember } from './crew';
+import { Economy } from './economy';
 import { Fishing } from './fishing';
 import { junkCount, pickJunk, pickSpot, type Random } from './junkField';
 import { Physics, type JunkBody } from './physics';
 import type { GameEvent, PointerInput } from './types';
 
-/** Relie les règles du geste et la physique. Ne connaît ni l'écran ni la 3D. */
+const isCrew = (id: UpgradeId): id is CrewId => id in CREW;
+
+/** Relie les règles, l'économie et la physique. Ne connaît ni l'écran ni la 3D. */
 export class Game {
   static async create(halfWidth: number, random: Random = Math.random): Promise<Game> {
     return new Game(await Physics.create(), halfWidth, random);
   }
 
   readonly fishing = new Fishing();
+  readonly economy = new Economy();
+  readonly crew: CrewMember<JunkBody>[] = [];
   total = 0;
   held: JunkBody | null = null;
 
@@ -19,19 +26,36 @@ export class Game {
     private halfWidth: number,
     private readonly random: Random,
   ) {
-    this.populate(true);
+    this.fill(-halfWidth, halfWidth);
   }
 
   /** La nappe de déchets suit la largeur visible. */
   resize(halfWidth: number): void {
-    if (halfWidth === this.halfWidth) return;
-    this.physics.stretch(halfWidth / this.halfWidth);
+    const before = this.halfWidth;
+    if (halfWidth === before) return;
     this.halfWidth = halfWidth;
-    this.populate(true);
+    if (halfWidth > before) {
+      // On complète seulement les bords découverts.
+      this.fill(before, halfWidth);
+      return;
+    }
+    this.physics.stretch(halfWidth / before);
+    for (const item of this.physics.junk.values()) {
+      if (this.missing() >= 0) break;
+      if (!item.taken) this.physics.removeJunk(item);
+    }
+  }
+
+  buy(id: UpgradeId): GameEvent[] {
+    if (!this.economy.buy(id)) return [];
+    const level = this.economy.levels[id];
+    if (id === 'reel') this.fishing.motor = level;
+    if (isCrew(id) && level <= CREW[id].rest.length) this.crew.push(new CrewMember(id, level - 1));
+    return [{ type: 'bought', upgrade: id, level }];
   }
 
   step(input: PointerInput): GameEvent[] {
-    const { fishing, physics } = this;
+    const { fishing, physics, economy } = this;
     const events: GameEvent[] = [];
     const signals = fishing.update(TUNING.step, input, physics.hookCurrent);
 
@@ -47,13 +71,18 @@ export class Game {
         events.push({ type: 'empty' });
       }
     }
-    if (signals.deposited) {
-      if (this.held) physics.removeJunk(this.held);
+    if (signals.deposited && this.held) {
+      events.push(this.deposit(this.held, 'player'));
       this.held = null;
-      this.total += 1;
-      this.populate(false);
-      events.push({ type: 'deposited', junk: signals.deposited, total: this.total });
     }
+    for (const member of this.crew) {
+      const dropped = member.update(TUNING.step, economy.levels[member.kind], physics.junk.values(), this.halfWidth);
+      if (dropped) events.push(this.deposit(dropped, member.kind));
+      // Le déchet pend sous le crochet.
+      else member.load?.carryTo(member.hook.x, member.hook.y - 0.45);
+    }
+    economy.update(TUNING.step);
+    this.replenish();
 
     const canCatch = fishing.phase === 'out' && !this.held;
     const touched = physics.step(fishing.line, fishing.steerX, canCatch, this.halfWidth);
@@ -65,25 +94,34 @@ export class Game {
     return events;
   }
 
-  /** filling : couvrir tout le ciel ; sinon les nouveaux déchets entrent par les bords. */
-  private populate(filling: boolean): void {
-    const { junk } = this.physics;
-    const target = junkCount(this.halfWidth);
-    for (const item of junk.values()) {
-      if (junk.size <= target) break;
-      if (item !== this.held) this.physics.removeJunk(item);
-    }
-    while (junk.size < target) {
-      const { min, max } = TUNING.field.driftSpeed;
-      const direction = this.random() < 0.5 ? -1 : 1;
-      const present = [...junk.values()];
-      const type = pickJunk(this.random, present.map((j) => j.type));
-      const others = present.map((j) => j.current);
-      const x = filling
-        ? () => (this.random() * 2 - 1) * this.halfWidth
-        : () => -direction * (this.halfWidth + 1);
-      const spot = pickSpot(type, x, others, this.random);
-      this.physics.addJunk(type, spot, direction * (min + (max - min) * this.random()), this.random);
-    }
+  private deposit(item: JunkBody, by: 'player' | CrewId): GameEvent {
+    this.physics.removeJunk(item);
+    this.total += 1;
+    return { type: 'deposited', junk: item.type, total: this.total, gain: this.economy.collect(item.type), by };
+  }
+
+  private missing(): number {
+    return junkCount(this.halfWidth, this.economy.clean) - this.physics.junk.size;
+  }
+
+  /** De nouveaux déchets montent de la ville. */
+  private replenish(): void {
+    if (this.missing() > 0) this.add(() => (this.random() * 2 - 1) * this.halfWidth, true);
+  }
+
+  /** Remplit d'un coup la bande située entre deux distances du centre. */
+  private fill(from: number, to: number): void {
+    const side = () => (from < 0 || this.random() < 0.5 ? 1 : -1);
+    while (this.missing() > 0) this.add(() => side() * (from + (to - from) * this.random()), false);
+  }
+
+  private add(x: () => number, rising: boolean): void {
+    const { driftSpeed, spawnY } = TUNING.field;
+    const present = [...this.physics.junk.values()];
+    const type = pickJunk(this.random, present.map((j) => j.type));
+    const spot = pickSpot(type, x, present.map((j) => j.current), this.random);
+    const speed = driftSpeed.min + (driftSpeed.max - driftSpeed.min) * this.random();
+    const drift = this.random() < 0.5 ? -speed : speed;
+    this.physics.addJunk(type, rising ? { x: spot.x, y: spawnY } : spot, drift, this.random, spot.y);
   }
 }

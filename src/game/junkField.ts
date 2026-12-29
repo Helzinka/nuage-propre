@@ -26,8 +26,11 @@ export function pickJunk(random: Random, present: readonly JunkId[] = []): JunkI
   return JUNK_IDS[0]!;
 }
 
-export const junkCount = (halfWidth: number) =>
-  Math.min(TUNING.field.maxCount, Math.round(halfWidth * 2 * TUNING.field.density));
+/** Nombre de déchets visés : le ciel se remplit quand la propreté baisse. */
+export function junkCount(halfWidth: number, clean: number): number {
+  const [low, high] = TUNING.field.density;
+  return Math.min(TUNING.field.maxCount, Math.round(halfWidth * 2 * (high + (low - high) * clean)));
+}
 
 /** Hauteur d'apparition : la plus éloignée des voisins parmi quelques essais. */
 export function pickSpot(type: JunkId, xs: () => number, others: readonly Vec2[], random: Random): Vec2 {

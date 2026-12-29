@@ -65,6 +65,17 @@ Le prototype complet est une tranche de 5 à 10 minutes. Le mode sabotage est re
 - **Fil** : purement visuel. La physique ne connaît qu'une distance maximale.
 - **Valeur** : chaque déchet a une valeur dans les données, inutilisée jusqu'à l'étape 2. Le compteur ajoute 1 par déchet.
 
+## Étape 2 : choix faits
+
+- **Le rebond passe par l'argent** : chaque déchet retiré fait monter le rendement, qui multiplie les gains. L'entreprise paie donc mieux à mesure que les humains consomment. Le rendement ne baisse jamais.
+- **Ciel propre** : compare ce qu'on nettoie depuis peu à ce que les humains jettent. Une amélioration le fait remonter, puis il retombe. Le ciel se ternit et se remplit de déchets, qui montent de la ville.
+- **Moulinet** (5 niveaux) : remonte sans maintenir. Maintenir sert encore à viser.
+- **Collègue** (3 personnes) : pêche seul les objets légers.
+- **Grue** (3 niveaux) : attrape seule les objets lourds.
+- **Modules** : collègue et grue apparaissent sur les emplacements voisins et la caméra recule. Pour l'instant on achète par des cartes en bas de l'écran, au pouce ; toucher un emplacement vide viendra avec le choix des emplacements.
+- **Rythme** : un joueur simulé achète le moulinet vers 45 s, le collègue vers 2 min, la grue vers 4 min 30, et finit tout en 9 min environ. `tests/progression.test.ts` surveille ce rythme.
+- **Plus tard** : l'entretien des installations, prévu par le concept, n'existe pas encore.
+
 ## Budgets mobiles de départ
 
-Premier chargement sous 10 à 20 Mo, 100 à 200 appels de dessin, `devicePixelRatio` plafonné (1,75 aujourd'hui), pas d'ombre en temps réel, 48 déchets simulés au plus.
+Premier chargement sous 10 à 20 Mo, 100 à 200 appels de dessin, `devicePixelRatio` plafonné (1,75 aujourd'hui), pas d'ombre en temps réel, 60 déchets simulés au plus.
