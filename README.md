@@ -10,7 +10,7 @@ Une entreprise froide, venue d'une autre planète, te paie pour nettoyer le ciel
 
 ## État
 
-**Étape 1 : le geste de pêche, avec des formes provisoires.** Il n'y a encore ni économie, ni améliorations, ni son, ni sauvegarde.
+**Étape 1 terminée : le geste de pêche, avec des formes provisoires.** Il n'y a encore ni économie, ni améliorations, ni son, ni sauvegarde.
 
 ## Jouer
 
@@ -48,8 +48,8 @@ Ajoute `?debug` à l'adresse pour voir les images par seconde et les appels de d
 
 ## Feuille de route
 
-1. **Le geste, avec des formes provisoires** (en test)
-2. Économie, trois améliorations (moulinet, collègue, grue) et effet rebond
+1. ~~Le geste, avec des formes provisoires~~ (validé sur téléphone)
+2. **Économie, trois améliorations (moulinet, collègue, grue) et effet rebond** (prochaine étape)
 3. Bouton « Arrêter », fin et sauvegarde locale
 4. Modèles 3D définitifs et son
 5. Optimisation mobile, installation sur l'écran d'accueil, publication
